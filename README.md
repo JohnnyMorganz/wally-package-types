@@ -21,3 +21,17 @@ then run
 ```sh
 wally-package-types --sourcemap sourcemap.json Packages/
 ```
+
+Rojo's sourcemap paths are relative to the directory of the project file.
+If the project file and sourcemap are in a subdirectory, the tool can resolve
+paths there when the project file is not found in the working directory.
+
+If you write the sourcemap elsewhere, or need to disambiguate two project
+files with the same name, supply the project directory explicitly:
+
+```sh
+rojo sourcemap source-mapping/test.project.json --output sourcemap.json
+wally-package-types --sourcemap sourcemap.json --project-dir source-mapping Packages/
+```
+
+The package folder arguments remain relative to your working directory.

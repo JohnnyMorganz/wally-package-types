@@ -20,6 +20,10 @@ pub struct Command {
     #[clap(short, long, value_parser)]
     pub sourcemap: PathBuf,
 
+    /// Directory of the Rojo project file used to generate the sourcemap
+    #[clap(long, value_parser)]
+    pub project_dir: Option<PathBuf>,
+
     /// Path to packages
     #[clap(value_parser)]
     pub packages_folders: Vec<PathBuf>,
@@ -228,9 +232,25 @@ impl Command {
         let mut sourcemap: SourcemapNode =
             serde_json::from_str(&sourcemap_contents).context("Failed to parse sourcemap file")?;
 
-        // Mutate the sourcemap so that all file paths are canonicalized for simplicity
-        // And that they contain pointers to their parent
-        mutate_sourcemap(&mut sourcemap)?;
+        // Rojo records paths relative to the project file, even when the
+        // sourcemap is written elsewhere. Preserve working-directory resolution
+        // unless the project file is found only alongside the sourcemap.
+        let sourcemap_dir = self.sourcemap.parent().unwrap_or_else(|| Path::new("."));
+        let project_dir = self.project_dir.as_deref().unwrap_or_else(|| {
+            if sourcemap.file_paths.iter().any(|path| {
+                path.is_relative()
+                    && path
+                        .file_name()
+                        .is_some_and(|name| name.to_string_lossy().ends_with(".project.json"))
+                    && !path.is_file()
+                    && sourcemap_dir.join(path).is_file()
+            }) {
+                sourcemap_dir
+            } else {
+                Path::new(".")
+            }
+        });
+        mutate_sourcemap(&mut sourcemap, project_dir)?;
 
         let mut failures = 0;
         let total = self.packages_folders.len();
